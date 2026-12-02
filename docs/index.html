@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>給与支出シミュレータ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: left = simulation (sticky, always visible), right = employee settings rail. Stacks on phones. */
+:root {
+  --bg: #f2f4f7; --surface: #ffffff; --sunken: #f7f8fa;
+  --ink: #17212d; --muted: #5a6777; --line: #dae0e7; --grid: #e8ecf1;
+  --accent: #257de0; --accent-ink: #ffffff;
+  --s-base: #257de0; --s-pm: #f47230;
+  --crit: #c93030; --crit-tint: rgba(201,48,48,.08);
+  --f-body: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f141a; --surface: #171e27; --sunken: #121820;
+  --ink: #e7ecf2; --muted: #95a2b1; --line: #2b3541; --grid: #222b36;
+  --accent: #338ced; --accent-ink: #0b1118;
+  --s-base: #338ced; --s-pm: #e76624;
+  --crit: #f07070; --crit-tint: rgba(240,112,112,.10);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f141a; --surface: #171e27; --sunken: #121820;
+  --ink: #e7ecf2; --muted: #95a2b1; --line: #2b3541; --grid: #222b36;
+  --accent: #338ced; --accent-ink: #0b1118;
+  --s-base: #338ced; --s-pm: #e76624;
+  --crit: #f07070; --crit-tint: rgba(240,112,112,.10);
+  color-scheme: dark }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; }
+.sync #s-msg { flex: 1 1 220px; min-width: 0; }
+.sync[data-k="err"] #s-msg { color: var(--crit); }
+.sync[data-k="ok"] #s-msg, .sync[data-k="busy"] #s-msg { color: var(--muted); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.btn:disabled { opacity: .5; cursor: default; }
+.cfg { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.cfg p { margin: 0; font-size: 12px; color: var(--muted); }
+.cfg .inp input { font-family: var(--f-num); font-size: 13px; text-align: left; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.6;
+  padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.num, input[type="number"] { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+h1 { font-size: 18px; font-weight: 600; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; margin: 0; letter-spacing: .04em; color: var(--muted); }
+.app { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.sim { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 900px) { .app { grid-template-columns: minmax(0, 1fr); } .sim { position: static; } }
+
+.head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.globals { display: flex; flex-wrap: wrap; gap: 10px; }
+.globals .field { width: 132px; }
+.globals .field.wide { width: 176px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat { padding: 12px 16px; border-left: 1px solid var(--line); min-width: 0; }
+.stat:first-child { border-left: 0; }
+.stat dt { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.stat dd { margin: 0; font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat dd small { font-size: 11px; color: var(--muted); font-family: var(--f-body); margin-left: 3px; }
+.stat.crit dd { color: var(--crit); }
+dl { margin: 0; }
+@media (max-width: 620px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat:nth-child(3) { border-left: 0; } .stat:nth-child(n+3) { border-top: 1px solid var(--line); } }
+
+.chart { position: relative; padding: 8px 8px 4px; }
+.chart svg { display: block; width: 100%; touch-action: pan-y; }
+.chart text { font-family: var(--f-body); font-size: 11px; fill: var(--muted); }
+.chart text.t { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.chart text.n { font-family: var(--f-num); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.14); min-width: 190px; max-width: 260px; z-index: 2; }
+.tip b { display: block; margin-bottom: 4px; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; }
+.tip .r span:first-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip .sep { border-top: 1px solid var(--line); margin: 5px 0; }
+.sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+details.table { padding: 10px 14px; }
+details.table summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.tw { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+td.neg { color: var(--crit); }
+
+.rail-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 14px; border-bottom: 1px solid var(--line); }
+.chip { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunken); color: var(--ink); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.chip.add { width: 34px; padding: 5px 0; text-align: center; font-size: 16px; line-height: 1.2; border-style: dashed; color: var(--accent); background: transparent; }
+.editor { padding: 14px; display: flex; flex-direction: column; gap: 16px; }
+.empty { padding: 28px 14px; color: var(--muted); text-align: center; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.field > span { font-size: 11px; color: var(--muted); }
+.inp { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); }
+.inp:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.inp input, .inp select { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--ink); font-size: 14px; padding: 6px 8px; outline: none; }
+.inp input[type="text"], .inp input[type="month"], .inp select { font-family: var(--f-body); }
+.inp input[type="number"] { text-align: right; }
+.inp em { font-style: normal; font-size: 11px; color: var(--muted); padding-right: 8px; white-space: nowrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; align-self: start; }
+.seg button { font: inherit; font-size: 12px; padding: 4px 12px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.months .field > span { font-family: var(--f-num); }
+.sec { display: flex; flex-direction: column; gap: 10px; }
+.sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pm { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.pm-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.pm-foot b { color: var(--ink); font-weight: 500; }
+.btn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 2px 4px; }
+.btn.ghost:hover { color: var(--crit); }
+.sum { background: var(--sunken); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+.sum div { display: flex; justify-content: space-between; gap: 10px; }
+.sum span { color: var(--muted); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="app">
+  <section class="sim">
+    <div class="head">
+      <div>
+        <h1>給与支出シミュレータ</h1>
+        <p>開始予算から毎月の給与とPM手当を差し引いた残予算の推移。「保存」した内容は全員に共有されます。</p>
+      </div>
+      <div class="globals">
+        <label class="field"><span>開始予算</span><div class="inp"><input id="g-budget" type="number" min="0" step="100"><em>千円</em></div></label>
+        <label class="field wide"><span>開始月</span><div class="inp"><input id="g-start" type="month"></div></label>
+        <label class="field"><span>期間</span><div class="inp"><input id="g-months" type="number" min="1" max="36" step="1"><em>か月</em></div></label>
+      </div>
+    </div>
+    <div class="panel sync" id="sync" data-k="busy">
+      <span id="s-msg" role="status">準備中…</span>
+      <button class="btn" id="s-reload">再読込</button>
+      <button class="btn pri" id="s-save">保存</button>
+      <button class="btn" id="s-cfg" aria-expanded="false">接続設定</button>
+    </div>
+    <div class="panel cfg" id="cfg" hidden>
+      <div class="row">
+        <label class="field"><span>リポジトリ（owner/name）</span><div class="inp"><input id="c-repo" type="text" autocomplete="off" spellcheck="false"></div></label>
+        <label class="field"><span>ブランチ</span><div class="inp"><input id="c-branch" type="text" autocomplete="off" spellcheck="false"></div></label>
+        <label class="field"><span>保存先ファイル</span><div class="inp"><input id="c-path" type="text" autocomplete="off" spellcheck="false"></div></label>
+        <label class="field"><span>GitHubトークン</span><div class="inp"><input id="c-token" type="password" autocomplete="off"></div></label>
+      </div>
+      <p>トークンは Fine-grained personal access token を、このリポジトリだけを対象に Contents: Read and write で発行してください。このブラウザにだけ保存され、GitHub以外には送られません。</p>
+      <button class="btn pri" id="c-apply" style="align-self:start">適用して読み込む</button>
+    </div>
+    <dl class="panel stats" id="stats"></dl>
+    <div class="panel chart" id="chart"><svg id="svg" role="img" aria-label="残予算と月次支出の推移"></svg><div class="tip" id="tip" hidden></div></div>
+    <details class="panel table"><summary>月別の数値を表で見る</summary><div class="tw" id="table"></div></details>
+  </section>
+
+  <aside class="rail panel">
+    <div class="rail-head"><h2>社員</h2></div>
+    <div class="chips" id="chips"></div>
+    <div id="editor"></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+const KEY = 'payroll-sim-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = v => Math.round(v).toLocaleString('ja-JP');
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+let uid = 1;
+
+function sample() {
+  return { budget: 10000, start: '2026-12', months: 12, sel: 2, employees: [
+    { id: 1, name: '社員A', wage: 2500, mode: 'same', hours: 140, monthly: [], pm: [] },
+    { id: 2, name: '社員B', wage: 3000, mode: 'same', hours: 100, monthly: [],
+      pm: [{ id: 3, budget: 8000, months: 6, pct: 10, start: 1 }] },
+  ] };
+}
+let state = sample();
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.employees)) state = s; } catch (e) {}
+state.employees.forEach(e => { uid = Math.max(uid, e.id + 1); e.pm.forEach(p => uid = Math.max(uid, p.id + 1)); });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+/* ---------- model ---------- */
+function monthLabel(i) {
+  const m = /^(\d{4})-(\d{2})$/.exec(state.start) || [0, 2026, 12];
+  const d = new Date(+m[1], +m[2] - 1 + i, 1);
+  return { y: d.getFullYear(), m: d.getMonth() + 1 };
+}
+const hoursAt = (e, i) => e.mode === 'same' ? num(e.hours) : num(e.monthly[i]);
+const pmMonthly = p => p.months > 0 ? num(p.budget) * num(p.pct) / 100 / p.months : 0;
+function empCost(e, i) {
+  const base = num(e.wage) * hoursAt(e, i) / 1000;           // 千円
+  let pm = 0;
+  for (const p of e.pm) if (i >= p.start && i < p.start + p.months) pm += pmMonthly(p);
+  return { base, pm };
+}
+function compute() {
+  const rows = []; let bal = num(state.budget);
+  for (let i = 0; i < state.months; i++) {
+    let base = 0, pm = 0; const by = [];
+    for (const e of state.employees) { const c = empCost(e, i); base += c.base; pm += c.pm; by.push({ id: e.id, name: e.name, v: c.base + c.pm }); }
+    bal -= base + pm;
+    rows.push({ i, base, pm, total: base + pm, bal, by, ...monthLabel(i) });
+  }
+  return rows;
+}
+
+/* ---------- chart ---------- */
+function ticks(lo, hi, n) {
+  const span = (hi - lo) || 1, raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return out;
+}
+const topRound = (x, y, w, h, r) => { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+let geo = null, rows = [];
+
+function draw() {
+  rows = compute();
+  const svg = $('svg'), W = Math.max(300, $('chart').clientWidth - 16), narrow = W < 520;
+  const L = 58, R = 14, T1 = 30, H1 = narrow ? 200 : 270, T2 = T1 + H1 + 50, H2 = narrow ? 110 : 140, H = T2 + H2 + 38;
+  const n = rows.length, bw = (W - L - R) / n, budget = num(state.budget);
+  const minB = Math.min(0, ...rows.map(r => r.bal)), maxB = Math.max(budget, 1);
+  const t1 = ticks(minB, maxB, 5), lo1 = Math.min(minB, t1[0]), hi1 = Math.max(maxB, t1[t1.length - 1]);
+  const y1 = v => T1 + H1 - (v - lo1) / (hi1 - lo1) * H1;
+  const maxT = Math.max(1, ...rows.map(r => r.total)), t2 = ticks(0, maxT, 3), hi2 = Math.max(maxT, t2[t2.length - 1]);
+  const y2 = v => T2 + H2 - v / hi2 * H2;
+  const xe = i => L + bw * (i + 1);
+  let s = '';
+  // panel 1: remaining budget
+  s += `<text class="t" x="${L}" y="16">残予算（千円）</text>`;
+  if (lo1 < 0) s += `<rect x="${L}" y="${y1(0)}" width="${W - L - R}" height="${T1 + H1 - y1(0)}" fill="var(--crit-tint)"/>`;
+  for (const v of t1) s += `<line x1="${L}" x2="${W - R}" y1="${y1(v)}" y2="${y1(v)}" stroke="${v === 0 ? 'var(--muted)' : 'var(--grid)'}" stroke-width="1"/><text class="n" x="${L - 8}" y="${y1(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  const pts = [[L, y1(budget)], ...rows.map(r => [xe(r.i), y1(r.bal)])];
+  const zeroY = y1(Math.max(0, lo1));
+  s += `<path d="M${pts.map(p => p.join(',')).join('L')}L${W - R},${zeroY}L${L},${zeroY}Z" fill="var(--ink)" opacity=".06"/>`;
+  s += `<path d="M${pts.map(p => p.join(',')).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // depletion marker
+  let prev = budget, cross = null;
+  for (const r of rows) { if (prev >= 0 && r.bal < 0) { cross = { r, x: xe(r.i) - bw + bw * (prev / (prev - r.bal)) }; break; } prev = r.bal; }
+  if (cross) {
+    const end = cross.x > W - 130;
+    s += `<line x1="${cross.x}" x2="${cross.x}" y1="${T1}" y2="${T1 + H1}" stroke="var(--crit)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    s += `<text x="${cross.x + (end ? -6 : 6)}" y="${T1 + 12}" text-anchor="${end ? 'end' : 'start'}" style="fill:var(--ink);font-weight:600">▲ ${cross.r.y}年${cross.r.m}月に予算超過</text>`;
+  }
+  // panel 2: monthly spend
+  s += `<text class="t" x="${L}" y="${T2 - 16}">月次支出（千円）</text>`;
+  const lx = W - R;
+  s += `<rect x="${lx - 150}" y="${T2 - 25}" width="10" height="10" rx="2" fill="var(--s-base)"/><text x="${lx - 136}" y="${T2 - 16}">給与</text>`;
+  s += `<rect x="${lx - 78}" y="${T2 - 25}" width="10" height="10" rx="2" fill="var(--s-pm)"/><text x="${lx - 64}" y="${T2 - 16}">PM手当</text>`;
+  for (const v of t2) s += `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" stroke="${v === 0 ? 'var(--muted)' : 'var(--grid)'}" stroke-width="1"/><text class="n" x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  const pad = Math.max(2, Math.min(10, bw * 0.18)), barW = bw - pad * 2, every = Math.ceil(n / ((W - L - R) / 34));
+  for (const r of rows) {
+    const x = L + bw * r.i + pad, yb = y2(r.base), yp = y2(r.base + r.pm), hasPm = yb - yp > 0.5;
+    if (r.base > 0) s += hasPm ? `<rect x="${x}" y="${yb}" width="${barW}" height="${T2 + H2 - yb}" fill="var(--s-base)"/>` : `<path d="${topRound(x, yb, barW, T2 + H2 - yb, 4)}" fill="var(--s-base)"/>`;
+    if (hasPm) s += `<path d="${topRound(x, yp, barW, Math.max(0, yb - yp - (r.base > 0 ? 2 : 0)), 4)}" fill="var(--s-pm)"/>`;
+    const cx = L + bw * (r.i + .5);
+    if (r.i % every === 0) s += `<text class="n" x="${cx}" y="${T2 + H2 + 16}" text-anchor="middle">${r.m}月</text>`;
+    if (r.m === 1 || (r.i === 0 && !(r.m === 12 && bw < 44))) s += `<text class="n" x="${L + bw * r.i + 2}" y="${T2 + H2 + 31}">${r.y}</text>`;
+  }
+  s += `<g id="hov"></g><rect id="hit" x="${L}" y="${T1}" width="${W - L - R}" height="${T2 + H2 - T1}" fill="transparent"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
+  geo = { L, R, W, T1, H1, T2, H2, bw, n, y1, xe };
+  const hit = $('hit');
+  hit.addEventListener('pointermove', hover); hit.addEventListener('pointerdown', hover);
+  hit.addEventListener('pointerleave', () => { $('hov').innerHTML = ''; $('tip').hidden = true; });
+
+  // stats
+  const total = rows.reduce((a, r) => a + r.total, 0), end = rows.length ? rows[rows.length - 1].bal : budget;
+  $('stats').innerHTML =
+    `<div class="stat"><dt>開始予算</dt><dd class="num">${fmt(budget)}<small>千円</small></dd></div>` +
+    `<div class="stat"><dt>期間の支出合計</dt><dd class="num">${fmt(total)}<small>千円</small></dd></div>` +
+    `<div class="stat ${end < 0 ? 'crit' : ''}"><dt>期末の残予算</dt><dd class="num">${fmt(end)}<small>千円</small></dd></div>` +
+    `<div class="stat ${cross ? 'crit' : ''}"><dt>予算が尽きる月</dt><dd>${cross ? `▲ ${cross.r.y}年${cross.r.m}月` : '<span style="font-size:14px">期間内は残る</span>'}</dd></div>`;
+  // table
+  $('table').innerHTML = `<table><thead><tr><th>月</th><th>給与</th><th>PM手当</th><th>支出計</th><th>残予算</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${r.y}年${r.m}月</td><td class="num">${fmt(r.base)}</td><td class="num">${fmt(r.pm)}</td><td class="num">${fmt(r.total)}</td><td class="num ${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</td></tr>`).join('') +
+    `</tbody></table>`;
+  drawSummary();
+}
+
+function hover(ev) {
+  const g = geo, box = $('svg').getBoundingClientRect(), x = (ev.clientX - box.left) * (g.W / box.width);
+  const i = Math.max(0, Math.min(g.n - 1, Math.floor((x - g.L) / g.bw))), r = rows[i];
+  $('hov').innerHTML =
+    `<rect x="${g.L + g.bw * i}" y="${g.T1}" width="${g.bw}" height="${g.T2 + g.H2 - g.T1}" fill="var(--ink)" opacity=".06"/>` +
+    `<circle cx="${g.xe(i)}" cy="${g.y1(r.bal)}" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>`;
+  const tip = $('tip');
+  tip.innerHTML = `<b>${r.y}年${r.m}月</b>` +
+    `<div class="r"><span>月末の残予算</span><span class="num">${fmt(r.bal)}</span></div>` +
+    `<div class="r"><span>支出計</span><span class="num">${fmt(r.total)}</span></div><div class="sep"></div>` +
+    `<div class="r"><span><i class="sw" style="background:var(--s-base)"></i>給与</span><span class="num">${fmt(r.base)}</span></div>` +
+    `<div class="r"><span><i class="sw" style="background:var(--s-pm)"></i>PM手当</span><span class="num">${fmt(r.pm)}</span></div>` +
+    (r.by.length ? `<div class="sep"></div>` + r.by.map(b => `<div class="r"><span>${esc(b.name)}</span><span class="num">${fmt(b.v)}</span></div>`).join('') : '');
+  tip.hidden = false;
+  const cw = $('chart').clientWidth, px = 8 + (g.L + g.bw * (i + .5)) * (box.width / g.W), tw = tip.offsetWidth;
+  tip.style.left = Math.max(4, Math.min(cw - tw - 4, px > cw / 2 ? px - tw - 14 : px + 14)) + 'px';
+  tip.style.top = (g.T1 + 20) + 'px';
+}
+
+/* ---------- employee rail ---------- */
+const cur = () => state.employees.find(e => e.id === state.sel);
+function drawChips() {
+  $('chips').innerHTML = state.employees.map(e => `<button class="chip" data-sel="${e.id}" aria-pressed="${e.id === state.sel}">${esc(e.name || '（名前なし）')}</button>`).join('') +
+    `<button class="chip add" id="add" title="社員を追加" aria-label="社員を追加">＋</button>`;
+}
+function monthOptions(v) {
+  let o = ''; for (let i = 0; i < state.months; i++) { const l = monthLabel(i); o += `<option value="${i}" ${i === v ? 'selected' : ''}>${l.y}年${l.m}月</option>`; }
+  return o;
+}
+function drawEditor() {
+  const e = cur();
+  if (!e) { $('editor').innerHTML = `<div class="empty">「＋」を押して社員を追加すると、ここに設定が表示されます。</div>`; return; }
+  let h = `<div class="editor">
+    <label class="field"><span>名前</span><div class="inp"><input id="e-name" type="text" data-f="name" value="${esc(e.name)}"></div></label>
+    <div class="sec">
+      <div class="sec-h"><h2>給与</h2>
+        <div class="seg" role="group" aria-label="稼働時間の入力方法">
+          <button data-mode="same" aria-pressed="${e.mode === 'same'}">毎月同じ</button><button data-mode="monthly" aria-pressed="${e.mode === 'monthly'}">月ごと</button>
+        </div></div>
+      <div class="row">
+        <label class="field"><span>時給</span><div class="inp"><input id="e-wage" type="number" min="0" step="100" data-f="wage" value="${e.wage}"><em>円</em></div></label>`;
+  if (e.mode === 'same') h += `<label class="field"><span>予想稼働時間</span><div class="inp"><input id="e-hours" type="number" min="0" step="5" data-f="hours" value="${e.hours}"><em>時間/月</em></div></label>`;
+  h += `</div>`;
+  if (e.mode === 'monthly') {
+    h += `<div class="months">`;
+    for (let i = 0; i < state.months; i++) { const l = monthLabel(i);
+      h += `<label class="field"><span>${String(l.y).slice(2)}/${String(l.m).padStart(2, '0')}</span><div class="inp"><input id="e-h${i}" type="number" min="0" step="5" data-h="${i}" value="${num(e.monthly[i])}"><em>h</em></div></label>`; }
+    h += `</div>`;
+  }
+  h += `</div><div class="sec"><div class="sec-h"><h2>PM手当</h2><button class="btn" id="pm-add">＋ 担当案件を追加</button></div>`;
+  if (!e.pm.length) h += `<div style="color:var(--muted);font-size:12px">PMを担当する案件があれば追加してください。案件予算 × 手当率を継続月数で均等に支給します。</div>`;
+  e.pm.forEach((p, k) => {
+    h += `<div class="pm">
+      <div class="row">
+        <label class="field"><span>案件予算</span><div class="inp"><input id="p${p.id}-b" type="number" min="0" step="100" data-p="${p.id}" data-f="budget" value="${p.budget}"><em>千円</em></div></label>
+        <label class="field"><span>手当率</span><div class="inp"><input id="p${p.id}-r" type="number" min="0" max="100" step="0.5" data-p="${p.id}" data-f="pct" value="${p.pct}"><em>%</em></div></label>
+        <label class="field"><span>開始月</span><div class="inp"><select id="p${p.id}-s" data-p="${p.id}" data-f="start">${monthOptions(p.start)}</select></div></label>
+        <label class="field"><span>継続月数</span><div class="inp"><input id="p${p.id}-m" type="number" min="1" step="1" data-p="${p.id}" data-f="months" value="${p.months}"><em>か月</em></div></label>
+      </div>
+      <div class="pm-foot"><span>手当 <b class="num" data-pmsum="${p.id}"></b></span><button class="btn ghost" data-pmdel="${p.id}">案件を削除</button></div>
+    </div>`;
+  });
+  h += `</div><div class="sum" id="e-sum"></div>
+    <button class="btn ghost" id="e-del" style="align-self:start">この社員を削除</button></div>`;
+  $('editor').innerHTML = h;
+  drawSummary();
+}
+function drawSummary() {
+  const e = cur(); if (!e || !$('e-sum')) return;
+  let base = 0, pm = 0;
+  for (let i = 0; i < state.months; i++) { const c = empCost(e, i); base += c.base; pm += c.pm; }
+  $('e-sum').innerHTML = `<div><span>期間の給与</span><b class="num">${fmt(base)} 千円</b></div><div><span>期間のPM手当</span><b class="num">${fmt(pm)} 千円</b></div><div><span>合計</span><b class="num">${fmt(base + pm)} 千円</b></div>`;
+  for (const p of e.pm) { const el = document.querySelector(`[data-pmsum="${p.id}"]`);
+    if (el) el.textContent = `${fmt(pmMonthly(p))} 千円/月 × ${p.months}か月 = ${fmt(num(p.budget) * num(p.pct) / 100)} 千円`; }
+}
+const update = () => { save(); draw(); markDirty(); };
+const fit = () => state.employees.forEach(e => { while (e.monthly.length < state.months) e.monthly.push(e.monthly.length ? e.monthly[e.monthly.length - 1] : num(e.hours)); });
+
+$('chips').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.id === 'add') {
+    const e = { id: uid++, name: `社員${String.fromCharCode(65 + state.employees.length % 26)}`, wage: 2000, mode: 'same', hours: 120, monthly: [], pm: [] };
+    state.employees.push(e); state.sel = e.id; fit();
+  } else { state.sel = +b.dataset.sel; drawChips(); drawEditor(); draw(); return; }
+  drawChips(); drawEditor(); update();
+});
+$('editor').addEventListener('input', ev => {
+  const t = ev.target, e = cur(); if (!e) return;
+  if (t.dataset.p) { const p = e.pm.find(p => p.id === +t.dataset.p), f = t.dataset.f;
+    p[f] = f === 'months' ? Math.max(1, Math.round(num(t.value))) : f === 'start' ? +t.value : num(t.value); }
+  else if (t.dataset.h) e.monthly[+t.dataset.h] = num(t.value);
+  else if (t.dataset.f === 'name') { e.name = t.value; drawChips(); }
+  else if (t.dataset.f) e[t.dataset.f] = num(t.value);
+  update();
+});
+$('editor').addEventListener('click', ev => {
+  const b = ev.target.closest('button'), e = cur(); if (!b || !e) return;
+  if (b.dataset.mode) { if (b.dataset.mode === 'monthly' && e.mode === 'same') e.monthly = Array(state.months).fill(num(e.hours)); e.mode = b.dataset.mode; }
+  else if (b.id === 'pm-add') e.pm.push({ id: uid++, budget: 5000, months: Math.min(6, state.months), pct: 10, start: 0 });
+  else if (b.dataset.pmdel) e.pm = e.pm.filter(p => p.id !== +b.dataset.pmdel);
+  else if (b.id === 'e-del') { state.employees = state.employees.filter(x => x.id !== e.id); state.sel = state.employees[0] ? state.employees[0].id : null; drawChips(); }
+  else return;
+  drawEditor(); update();
+});
+$('g-budget').addEventListener('input', ev => { state.budget = num(ev.target.value); update(); });
+$('g-start').addEventListener('input', ev => { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { state.start = ev.target.value; drawEditor(); update(); } });
+$('g-months').addEventListener('input', ev => { state.months = Math.max(1, Math.min(36, Math.round(num(ev.target.value)) || 1)); fit();
+  state.employees.forEach(e => e.pm.forEach(p => p.start = Math.min(p.start, state.months - 1))); drawEditor(); update(); });
+new ResizeObserver(() => draw()).observe($('chart'));
+function renderAll() {
+  $('g-budget').value = state.budget; $('g-start').value = state.start; $('g-months').value = state.months;
+  fit(); drawChips(); drawEditor(); draw();
+}
+
+/* ---------- shared state on GitHub ---------- */
+// 保存先。repo が空なら <owner>.github.io/<repo>/ のURLから自動判定する。
+const CONFIG = { repo: 'hanadamushin/Budget-Simulator', branch: 'main', path: 'data/state.json' };
+let cfg = { ...CONFIG }, token = '', sha = null, dirty = false, busy = false;
+(() => {
+  const m = /^([^.]+)\.github\.io$/.exec(location.hostname);
+  if (!cfg.repo && m) cfg.repo = m[1] + '/' + (location.pathname.split('/')[1] || location.hostname);
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY + '-cfg')) || {}); token = localStorage.getItem(KEY + '-token') || ''; } catch (e) {}
+})();
+const enc = s => { let b = ''; new TextEncoder().encode(s).forEach(c => b += String.fromCharCode(c)); return btoa(b); };
+const dec = c => new TextDecoder().decode(Uint8Array.from(atob(c.replace(/\s/g, '')), ch => ch.charCodeAt(0)));
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+function status(kind, msg) {
+  $('sync').dataset.k = kind; $('s-msg').textContent = ({ ok: '● ', dirty: '○ ', err: '▲ ', warn: '△ ', busy: '' }[kind]) + msg;
+  $('s-save').disabled = busy; $('s-reload').disabled = busy;
+}
+function markDirty() { dirty = true; if (!busy) status('dirty', cfg.repo ? '未保存の変更があります。「保存」で全員に共有されます' : '保存先が未設定です（このブラウザにだけ保存されています）'); }
+function gh(method, body) {
+  const url = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.path.split('/').map(encodeURIComponent).join('/')}` + (method === 'GET' ? `?ref=${encodeURIComponent(cfg.branch)}` : '');
+  const h = { Accept: 'application/vnd.github+json' };
+  if (token) h.Authorization = 'Bearer ' + token;
+  if (body) h['Content-Type'] = 'application/json';
+  return fetch(url, { method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+}
+async function pull() {
+  if (!cfg.repo) { status('warn', '保存先が未設定です。「接続設定」でリポジトリを指定してください'); return; }
+  busy = true; status('busy', '共有データを読み込み中…');
+  try {
+    const r = await gh('GET'); busy = false;
+    if (r.status === 200) {
+      const j = await r.json(), s = JSON.parse(dec(j.content));
+      if (!s || !Array.isArray(s.employees)) throw new Error('データの形式が違います');
+      sha = j.sha;
+      state = { budget: num(s.budget), start: s.start || '2026-12', months: Math.max(1, Math.min(36, Math.round(num(s.months)) || 12)),
+        employees: s.employees.map(e => ({ monthly: [], pm: [], mode: 'same', ...e })), sel: null };
+      state.sel = (state.employees.find(e => e.id === +sessionSel) || state.employees[0] || {}).id ?? null;
+      state.employees.forEach(e => { uid = Math.max(uid, e.id + 1); e.pm.forEach(p => uid = Math.max(uid, p.id + 1)); });
+      renderAll(); save(); dirty = false;
+      status('ok', '共有データを読み込みました' + (s.savedAt ? `（最終保存 ${when(s.savedAt)}${s.savedBy ? ' ' + s.savedBy : ''}）` : ''));
+    } else if (r.status === 404) {
+      sha = null;
+      status('warn', token ? '保存先にまだデータがありません。「保存」を押すと作成されます' : 'データを読めません。非公開リポジトリの場合は「接続設定」でトークンを入れてください');
+    } else if (r.status === 401 || r.status === 403) status('err', 'アクセスが拒否されました。「接続設定」のトークンを確認してください');
+    else status('err', `読み込みに失敗しました（${r.status}）`);
+  } catch (e) { busy = false; status('err', '読み込みに失敗しました：' + e.message); }
+}
+async function push() {
+  if (!cfg.repo || !token) { openCfg(true); status('warn', '保存にはリポジトリとトークンの設定が必要です'); return; }
+  busy = true; status('busy', '保存中…');
+  try {
+    const data = { budget: state.budget, start: state.start, months: state.months, employees: state.employees, savedAt: new Date().toISOString() };
+    const body = { message: 'シミュレーションの状態を更新', content: enc(JSON.stringify(data, null, 2) + '\n'), branch: cfg.branch };
+    if (sha) body.sha = sha;
+    const r = await gh('PUT', body); busy = false;
+    if (r.ok) { sha = (await r.json()).content.sha; dirty = false; status('ok', `保存しました（${when(data.savedAt)}）`); }
+    else if (r.status === 409 || (r.status === 422 && !sha)) status('err', '他の人が先に保存しています。「再読込」で最新を取り込んでから変更し直してください');
+    else if (r.status === 401 || r.status === 403 || r.status === 404) status('err', '保存できません。トークンにこのリポジトリへの書き込み権限（Contents: Read and write）があるか確認してください');
+    else status('err', `保存に失敗しました（${r.status}）`);
+  } catch (e) { busy = false; status('err', '保存に失敗しました：' + e.message); }
+}
+let sessionSel = state.sel;
+function openCfg(open) {
+  $('cfg').hidden = !open; $('s-cfg').setAttribute('aria-expanded', open);
+  if (open) { $('c-repo').value = cfg.repo; $('c-branch').value = cfg.branch; $('c-path').value = cfg.path; $('c-token').value = token; }
+  draw();
+}
+$('s-cfg').addEventListener('click', () => openCfg($('cfg').hidden));
+$('s-save').addEventListener('click', push);
+$('s-reload').addEventListener('click', () => { if (!dirty || confirm('未保存の変更は破棄されます。再読込しますか？')) { sessionSel = state.sel; pull(); } });
+$('c-apply').addEventListener('click', () => {
+  cfg = { repo: $('c-repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), branch: $('c-branch').value.trim() || 'main', path: $('c-path').value.trim().replace(/^\//, '') || 'data/state.json' };
+  token = $('c-token').value.trim();
+  try { localStorage.setItem(KEY + '-cfg', JSON.stringify(cfg)); localStorage.setItem(KEY + '-token', token); } catch (e) {}
+  openCfg(false); pull();
+});
+addEventListener('beforeunload', ev => { if (dirty && cfg.repo) { ev.preventDefault(); ev.returnValue = ''; } });
+renderAll(); pull();
+})();
+</script>
