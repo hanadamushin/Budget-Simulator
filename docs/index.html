@@ -10,7 +10,7 @@
   --bg: #f2f4f7; --surface: #ffffff; --sunken: #f7f8fa;
   --ink: #17212d; --muted: #5a6777; --line: #dae0e7; --grid: #e8ecf1;
   --accent: #257de0; --accent-ink: #ffffff;
-  --s-base: #257de0; --s-pm: #f47230;
+  --s-base: #257de0; --s-pm: #f47230; --s-other: #00b894; --s-in: #6a4ce2;
   --crit: #c93030; --crit-tint: rgba(201,48,48,.08);
   --f-body: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
   --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -19,14 +19,14 @@
   --bg: #0f141a; --surface: #171e27; --sunken: #121820;
   --ink: #e7ecf2; --muted: #95a2b1; --line: #2b3541; --grid: #222b36;
   --accent: #338ced; --accent-ink: #0b1118;
-  --s-base: #338ced; --s-pm: #e76624;
+  --s-base: #338ced; --s-pm: #e76624; --s-other: #00a888; --s-in: #9887ef;
   --crit: #f07070; --crit-tint: rgba(240,112,112,.10);
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0f141a; --surface: #171e27; --sunken: #121820;
   --ink: #e7ecf2; --muted: #95a2b1; --line: #2b3541; --grid: #222b36;
   --accent: #338ced; --accent-ink: #0b1118;
-  --s-base: #338ced; --s-pm: #e76624;
+  --s-base: #338ced; --s-pm: #e76624; --s-other: #00a888; --s-in: #9887ef;
   --crit: #f07070; --crit-tint: rgba(240,112,112,.10);
   color-scheme: dark }
 
@@ -59,15 +59,13 @@ h2 { font-size: 13px; font-weight: 600; margin: 0; letter-spacing: .04em; color:
 .globals .field.wide { width: 176px; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stat { padding: 12px 16px; border-left: 1px solid var(--line); min-width: 0; }
-.stat:first-child { border-left: 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); overflow: hidden; }
+.stat { flex: 1 1 150px; padding: 12px 16px; background: var(--surface); min-width: 0; }
 .stat dt { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
 .stat dd { margin: 0; font-size: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat dd small { font-size: 11px; color: var(--muted); font-family: var(--f-body); margin-left: 3px; }
 .stat.crit dd { color: var(--crit); }
 dl { margin: 0; }
-@media (max-width: 620px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat:nth-child(3) { border-left: 0; } .stat:nth-child(n+3) { border-top: 1px solid var(--line); } }
 
 .chart { position: relative; padding: 8px 8px 4px; }
 .chart svg { display: block; width: 100%; touch-action: pan-y; }
@@ -91,7 +89,13 @@ th { color: var(--muted); font-weight: 500; }
 th:first-child, td:first-child { text-align: left; }
 td.neg { color: var(--crit); }
 
-.rail-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 0; }
+.rail { overflow: hidden; gap: 0; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 600; padding: 10px 8px; border: 0; border-bottom: 2px solid transparent; background: var(--sunken); color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; }
+.tabs button + button { border-left: 1px solid var(--line); }
+.tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); border-bottom-color: var(--accent); }
+.tabs button span { font-size: 11px; font-weight: 400; color: var(--muted); }
+.subtabs { padding: 12px 14px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 14px; border-bottom: 1px solid var(--line); }
 .chip { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunken); color: var(--ink); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
@@ -131,7 +135,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); 
     <div class="head">
       <div>
         <h1>給与支出シミュレータ</h1>
-        <p>開始予算から毎月の給与とPM手当を差し引いた残予算の推移。「保存」した内容は全員に共有されます。</p>
+        <p>開始予算に収入を足し、給与などの支出を差し引いた残予算の推移。「保存」した内容は全員に共有されます。</p>
       </div>
       <div class="globals">
         <label class="field"><span>開始予算</span><div class="inp"><input id="g-budget" type="number" min="0" step="100"><em>千円</em></div></label>
@@ -161,7 +165,13 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); 
   </section>
 
   <aside class="rail panel">
-    <div class="rail-head"><h2>社員</h2></div>
+    <div class="tabs" id="tabs">
+      <button data-tab="income" aria-pressed="false">収入<span class="num" id="tab-in"></span></button>
+      <button data-tab="expense" aria-pressed="true">支出<span class="num" id="tab-ex"></span></button>
+    </div>
+    <div class="subtabs" id="subtabs"><div class="seg" role="group" aria-label="支出の種類">
+      <button data-sub="salary" aria-pressed="true">給与</button><button data-sub="other" aria-pressed="false">その他</button>
+    </div></div>
     <div class="chips" id="chips"></div>
     <div id="editor"></div>
   </aside>
@@ -177,7 +187,7 @@ const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 let uid = 1;
 
 function sample() {
-  return { budget: 10000, start: '2026-12', months: 12, sel: 2, employees: [
+  return { budget: 10000, start: '2026-12', months: 12, sel: 2, incomes: [], costs: [], employees: [
     { id: 1, name: '社員A', wage: 2500, mode: 'same', hours: 140, monthly: [], pm: [] },
     { id: 2, name: '社員B', wage: 3000, mode: 'same', hours: 100, monthly: [],
       pm: [{ id: 3, budget: 8000, months: 6, pct: 10, start: 1 }] },
@@ -185,7 +195,15 @@ function sample() {
 }
 let state = sample();
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.employees)) state = s; } catch (e) {}
-state.employees.forEach(e => { uid = Math.max(uid, e.id + 1); e.pm.forEach(p => uid = Math.max(uid, p.id + 1)); });
+function norm() {
+  state.incomes = Array.isArray(state.incomes) ? state.incomes : []; state.costs = Array.isArray(state.costs) ? state.costs : [];
+  state.employees.forEach(e => { uid = Math.max(uid, e.id + 1); e.pm.forEach(p => uid = Math.max(uid, p.id + 1)); });
+  [...state.incomes, ...state.costs].forEach(it => uid = Math.max(uid, it.id + 1));
+}
+norm();
+const view = { tab: 'expense', sub: 'salary' };
+const itemList = () => view.tab === 'income' ? state.incomes : state.costs;
+const itemAt = (it, i) => it.mode === 'once' ? (i === it.start ? num(it.amount) : 0) : (i >= it.start && i < it.start + it.months ? num(it.amount) : 0);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
 /* ---------- model ---------- */
@@ -207,8 +225,12 @@ function compute() {
   for (let i = 0; i < state.months; i++) {
     let base = 0, pm = 0; const by = [];
     for (const e of state.employees) { const c = empCost(e, i); base += c.base; pm += c.pm; by.push({ id: e.id, name: e.name, v: c.base + c.pm }); }
-    bal -= base + pm;
-    rows.push({ i, base, pm, total: base + pm, bal, by, ...monthLabel(i) });
+    let other = 0, income = 0;
+    for (const it of state.costs) other += itemAt(it, i);
+    for (const it of state.incomes) income += itemAt(it, i);
+    const total = base + pm + other;
+    bal += income - total;
+    rows.push({ i, base, pm, other, income, total, bal, by, ...monthLabel(i) });
   }
   return rows;
 }
@@ -220,19 +242,23 @@ function ticks(lo, hi, n) {
   const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
   return out;
 }
+const botRound = (x, y, w, h, r) => { r = Math.min(r, h, w / 2); return `M${x},${y}H${x + w}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x + r}Q${x},${y + h} ${x},${y + h - r}Z`; };
 const topRound = (x, y, w, h, r) => { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
 let geo = null, rows = [];
 
 function draw() {
   rows = compute();
   const svg = $('svg'), W = Math.max(300, $('chart').clientWidth - 16), narrow = W < 520;
-  const L = 58, R = 14, T1 = 30, H1 = narrow ? 200 : 270, T2 = T1 + H1 + 50, H2 = narrow ? 110 : 140, H = T2 + H2 + 38;
+  const L = 58, R = 14, T1 = 30, H1 = narrow ? 200 : 270, LEG = [['収入', '--s-in'], ['給与', '--s-base'], ['PM手当', '--s-pm'], ['その他支出', '--s-other']], legW = LEG.reduce((a, l) => a + 30 + l[0].length * 11, 0) - 14,
+    legRow = L + 190 + legW > W - R, T2 = T1 + H1 + (legRow ? 70 : 50), H2 = narrow ? 140 : 180, H = T2 + H2 + 38;
   const n = rows.length, bw = (W - L - R) / n, budget = num(state.budget);
-  const minB = Math.min(0, ...rows.map(r => r.bal)), maxB = Math.max(budget, 1);
+  const minB = Math.min(0, ...rows.map(r => r.bal)), maxB = Math.max(budget, 1, ...rows.map(r => r.bal));
   const t1 = ticks(minB, maxB, 5), lo1 = Math.min(minB, t1[0]), hi1 = Math.max(maxB, t1[t1.length - 1]);
   const y1 = v => T1 + H1 - (v - lo1) / (hi1 - lo1) * H1;
-  const maxT = Math.max(1, ...rows.map(r => r.total)), t2 = ticks(0, maxT, 3), hi2 = Math.max(maxT, t2[t2.length - 1]);
-  const y2 = v => T2 + H2 - v / hi2 * H2;
+  let lo2 = -Math.max(0, ...rows.map(r => r.total)), hi2 = Math.max(0, ...rows.map(r => r.income));
+  if (!lo2 && !hi2) lo2 = -1;
+  const t2 = ticks(lo2, hi2, 4); lo2 = Math.min(lo2, t2[0]); hi2 = Math.max(hi2, t2[t2.length - 1]);
+  const y2 = v => T2 + H2 - (v - lo2) / (hi2 - lo2) * H2;
   const xe = i => L + bw * (i + 1);
   let s = '';
   // panel 1: remaining budget
@@ -251,21 +277,25 @@ function draw() {
     s += `<line x1="${cross.x}" x2="${cross.x}" y1="${T1}" y2="${T1 + H1}" stroke="var(--crit)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
     s += `<text x="${cross.x + (end ? -6 : 6)}" y="${T1 + 12}" text-anchor="${end ? 'end' : 'start'}" style="fill:var(--ink);font-weight:600">▲ ${cross.r.y}年${cross.r.m}月に予算超過</text>`;
   }
-  // panel 2: monthly spend
-  s += `<text class="t" x="${L}" y="${T2 - 16}">月次支出（千円）</text>`;
-  const lx = W - R;
-  s += `<rect x="${lx - 150}" y="${T2 - 25}" width="10" height="10" rx="2" fill="var(--s-base)"/><text x="${lx - 136}" y="${T2 - 16}">給与</text>`;
-  s += `<rect x="${lx - 78}" y="${T2 - 25}" width="10" height="10" rx="2" fill="var(--s-pm)"/><text x="${lx - 64}" y="${T2 - 16}">PM手当</text>`;
-  for (const v of t2) s += `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" stroke="${v === 0 ? 'var(--muted)' : 'var(--grid)'}" stroke-width="1"/><text class="n" x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
-  const pad = Math.max(2, Math.min(10, bw * 0.18)), barW = bw - pad * 2, every = Math.ceil(n / ((W - L - R) / 34));
+  // panel 2: monthly income (up) and expenses (down)
+  s += `<text class="t" x="${L}" y="${T2 - (legRow ? 36 : 16)}">月次の収入（上）と支出（下）（千円）</text>`;
+  let lx = legRow ? L : W - R - legW;
+  for (const [name, c] of LEG) { s += `<rect x="${lx}" y="${T2 - 25}" width="10" height="10" rx="2" fill="var(${c})"/><text x="${lx + 14}" y="${T2 - 16}">${name}</text>`; lx += 30 + name.length * 11; }
+  for (const v of t2) s += `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--grid)" stroke-width="1"/><text class="n" x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${fmt(Math.abs(v))}</text>`;
+  const pad = Math.max(2, Math.min(10, bw * 0.18)), barW = bw - pad * 2, every = Math.ceil(n / ((W - L - R) / 34)), z = y2(0);
   for (const r of rows) {
-    const x = L + bw * r.i + pad, yb = y2(r.base), yp = y2(r.base + r.pm), hasPm = yb - yp > 0.5;
-    if (r.base > 0) s += hasPm ? `<rect x="${x}" y="${yb}" width="${barW}" height="${T2 + H2 - yb}" fill="var(--s-base)"/>` : `<path d="${topRound(x, yb, barW, T2 + H2 - yb, 4)}" fill="var(--s-base)"/>`;
-    if (hasPm) s += `<path d="${topRound(x, yp, barW, Math.max(0, yb - yp - (r.base > 0 ? 2 : 0)), 4)}" fill="var(--s-pm)"/>`;
+    const x = L + bw * r.i + pad;
+    if (r.income > 0) s += `<path d="${topRound(x, y2(r.income), barW, z - y2(r.income), 4)}" fill="var(--s-in)"/>`;
+    const segs = [[r.base, '--s-base'], [r.pm, '--s-pm'], [r.other, '--s-other']].filter(g => g[0] > 0); let acc = 0;
+    segs.forEach(([v, c], k) => {
+      const ya = y2(-acc) + (k ? 2 : 0), yb = y2(-(acc += v)), h = yb - ya;
+      if (h > 0) s += k === segs.length - 1 ? `<path d="${botRound(x, ya, barW, h, 4)}" fill="var(${c})"/>` : `<rect x="${x}" y="${ya}" width="${barW}" height="${h}" fill="var(${c})"/>`;
+    });
     const cx = L + bw * (r.i + .5);
     if (r.i % every === 0) s += `<text class="n" x="${cx}" y="${T2 + H2 + 16}" text-anchor="middle">${r.m}月</text>`;
     if (r.m === 1 || (r.i === 0 && !(r.m === 12 && bw < 44))) s += `<text class="n" x="${L + bw * r.i + 2}" y="${T2 + H2 + 31}">${r.y}</text>`;
   }
+  s += `<line x1="${L}" x2="${W - R}" y1="${z}" y2="${z}" stroke="var(--muted)" stroke-width="1"/>`;
   s += `<g id="hov"></g><rect id="hit" x="${L}" y="${T1}" width="${W - L - R}" height="${T2 + H2 - T1}" fill="transparent"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
   geo = { L, R, W, T1, H1, T2, H2, bw, n, y1, xe };
@@ -274,15 +304,17 @@ function draw() {
   hit.addEventListener('pointerleave', () => { $('hov').innerHTML = ''; $('tip').hidden = true; });
 
   // stats
-  const total = rows.reduce((a, r) => a + r.total, 0), end = rows.length ? rows[rows.length - 1].bal : budget;
+  const total = rows.reduce((a, r) => a + r.total, 0), inc = rows.reduce((a, r) => a + r.income, 0), end = rows.length ? rows[rows.length - 1].bal : budget;
   $('stats').innerHTML =
     `<div class="stat"><dt>開始予算</dt><dd class="num">${fmt(budget)}<small>千円</small></dd></div>` +
+    `<div class="stat"><dt>期間の収入合計</dt><dd class="num">${fmt(inc)}<small>千円</small></dd></div>` +
     `<div class="stat"><dt>期間の支出合計</dt><dd class="num">${fmt(total)}<small>千円</small></dd></div>` +
     `<div class="stat ${end < 0 ? 'crit' : ''}"><dt>期末の残予算</dt><dd class="num">${fmt(end)}<small>千円</small></dd></div>` +
     `<div class="stat ${cross ? 'crit' : ''}"><dt>予算が尽きる月</dt><dd>${cross ? `▲ ${cross.r.y}年${cross.r.m}月` : '<span style="font-size:14px">期間内は残る</span>'}</dd></div>`;
+  $('tab-in').textContent = `+${fmt(inc)} 千円`; $('tab-ex').textContent = `−${fmt(total)} 千円`;
   // table
-  $('table').innerHTML = `<table><thead><tr><th>月</th><th>給与</th><th>PM手当</th><th>支出計</th><th>残予算</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td>${r.y}年${r.m}月</td><td class="num">${fmt(r.base)}</td><td class="num">${fmt(r.pm)}</td><td class="num">${fmt(r.total)}</td><td class="num ${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</td></tr>`).join('') +
+  $('table').innerHTML = `<table><thead><tr><th>月</th><th>収入</th><th>給与</th><th>PM手当</th><th>その他支出</th><th>残予算</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${r.y}年${r.m}月</td><td class="num">${fmt(r.income)}</td><td class="num">${fmt(r.base)}</td><td class="num">${fmt(r.pm)}</td><td class="num">${fmt(r.other)}</td><td class="num ${r.bal < 0 ? 'neg' : ''}">${fmt(r.bal)}</td></tr>`).join('') +
     `</tbody></table>`;
   drawSummary();
 }
@@ -296,9 +328,11 @@ function hover(ev) {
   const tip = $('tip');
   tip.innerHTML = `<b>${r.y}年${r.m}月</b>` +
     `<div class="r"><span>月末の残予算</span><span class="num">${fmt(r.bal)}</span></div>` +
-    `<div class="r"><span>支出計</span><span class="num">${fmt(r.total)}</span></div><div class="sep"></div>` +
+    `<div class="sep"></div>` +
+    `<div class="r"><span><i class="sw" style="background:var(--s-in)"></i>収入</span><span class="num">${fmt(r.income)}</span></div>` +
     `<div class="r"><span><i class="sw" style="background:var(--s-base)"></i>給与</span><span class="num">${fmt(r.base)}</span></div>` +
     `<div class="r"><span><i class="sw" style="background:var(--s-pm)"></i>PM手当</span><span class="num">${fmt(r.pm)}</span></div>` +
+    `<div class="r"><span><i class="sw" style="background:var(--s-other)"></i>その他支出</span><span class="num">${fmt(r.other)}</span></div>` +
     (r.by.length ? `<div class="sep"></div>` + r.by.map(b => `<div class="r"><span>${esc(b.name)}</span><span class="num">${fmt(b.v)}</span></div>`).join('') : '');
   tip.hidden = false;
   const cw = $('chart').clientWidth, px = 8 + (g.L + g.bw * (i + .5)) * (box.width / g.W), tw = tip.offsetWidth;
@@ -354,7 +388,43 @@ function drawEditor() {
   $('editor').innerHTML = h;
   drawSummary();
 }
+function drawRail() {
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === view.tab));
+  document.querySelectorAll('#subtabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === view.sub));
+  const sal = view.tab === 'expense' && view.sub === 'salary';
+  $('subtabs').hidden = view.tab !== 'expense'; $('chips').hidden = !sal;
+  if (sal) { drawChips(); drawEditor(); } else drawItems();
+}
+function drawItems() {
+  const inc = view.tab === 'income', list = itemList();
+  let h = `<div class="editor"><div class="sec"><div class="sec-h"><h2>${inc ? '収入' : '給与以外の支出'}</h2><button class="btn" id="it-add">＋ ${inc ? '収入' : '支出'}を追加</button></div>`;
+  if (!list.length) h += `<div style="color:var(--muted);font-size:12px">${inc ? '売上や助成金など、予算に加わる金額を追加してください。' : '外注費や家賃など、給与以外の支出を追加してください。'}</div>`;
+  for (const it of list) {
+    const once = it.mode === 'once';
+    h += `<div class="pm">
+      <label class="field"><span>名前</span><div class="inp"><input id="i${it.id}-n" type="text" data-it="${it.id}" data-f="name" value="${esc(it.name)}"></div></label>
+      <div class="sec-h"><span style="font-size:11px;color:var(--muted)">発生のしかた</span>
+        <div class="seg" role="group" aria-label="発生のしかた"><button data-it="${it.id}" data-itmode="monthly" aria-pressed="${!once}">毎月</button><button data-it="${it.id}" data-itmode="once" aria-pressed="${once}">1回だけ</button></div></div>
+      <div class="row">
+        <label class="field"><span>金額</span><div class="inp"><input id="i${it.id}-a" type="number" min="0" step="100" data-it="${it.id}" data-f="amount" value="${it.amount}"><em>${once ? '千円' : '千円/月'}</em></div></label>
+        <label class="field"><span>${once ? '発生月' : '開始月'}</span><div class="inp"><select id="i${it.id}-s" data-it="${it.id}" data-f="start">${monthOptions(it.start)}</select></div></label>
+        ${once ? '' : `<label class="field"><span>継続月数</span><div class="inp"><input id="i${it.id}-m" type="number" min="1" step="1" data-it="${it.id}" data-f="months" value="${it.months}"><em>か月</em></div></label>`}
+      </div>
+      <div class="pm-foot"><span>期間の合計 <b class="num" data-itsum="${it.id}"></b></span><button class="btn ghost" data-itdel="${it.id}">削除</button></div>
+    </div>`;
+  }
+  h += `</div><div class="sum" id="it-sum"></div></div>`;
+  $('editor').innerHTML = h;
+  drawSummary();
+}
 function drawSummary() {
+  if ($('it-sum')) {
+    let all = 0;
+    for (const it of itemList()) { let t = 0; for (let i = 0; i < state.months; i++) t += itemAt(it, i); all += t;
+      const el = document.querySelector(`[data-itsum="${it.id}"]`); if (el) el.textContent = `${fmt(t)} 千円`; }
+    $('it-sum').innerHTML = `<div><span>${view.tab === 'income' ? '期間の収入合計' : '期間の給与以外の支出合計'}</span><b class="num">${fmt(all)} 千円</b></div>`;
+    return;
+  }
   const e = cur(); if (!e || !$('e-sum')) return;
   let base = 0, pm = 0;
   for (let i = 0; i < state.months; i++) { const c = empCost(e, i); base += c.base; pm += c.pm; }
@@ -374,7 +444,11 @@ $('chips').addEventListener('click', ev => {
   drawChips(); drawEditor(); update();
 });
 $('editor').addEventListener('input', ev => {
-  const t = ev.target, e = cur(); if (!e) return;
+  const t = ev.target;
+  if (t.dataset.it) { const it = itemList().find(x => x.id === +t.dataset.it), f = t.dataset.f;
+    it[f] = f === 'name' ? t.value : f === 'months' ? Math.max(1, Math.round(num(t.value))) : f === 'start' ? +t.value : num(t.value);
+    update(); return; }
+  const e = cur(); if (!e) return;
   if (t.dataset.p) { const p = e.pm.find(p => p.id === +t.dataset.p), f = t.dataset.f;
     p[f] = f === 'months' ? Math.max(1, Math.round(num(t.value))) : f === 'start' ? +t.value : num(t.value); }
   else if (t.dataset.h) e.monthly[+t.dataset.h] = num(t.value);
@@ -382,8 +456,18 @@ $('editor').addEventListener('input', ev => {
   else if (t.dataset.f) e[t.dataset.f] = num(t.value);
   update();
 });
+$('tabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) { view.tab = b.dataset.tab; drawRail(); } });
+$('subtabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) { view.sub = b.dataset.sub; drawRail(); } });
 $('editor').addEventListener('click', ev => {
-  const b = ev.target.closest('button'), e = cur(); if (!b || !e) return;
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.id === 'it-add' || b.dataset.itmode || b.dataset.itdel) {
+    const inc = view.tab === 'income', list = itemList();
+    if (b.id === 'it-add') list.push({ id: uid++, name: (inc ? '収入' : '支出') + (list.length + 1), amount: inc ? 500 : 100, mode: 'monthly', start: 0, months: state.months });
+    else if (b.dataset.itmode) list.find(x => x.id === +b.dataset.it).mode = b.dataset.itmode;
+    else state[inc ? 'incomes' : 'costs'] = list.filter(x => x.id !== +b.dataset.itdel);
+    drawItems(); update(); return;
+  }
+  const e = cur(); if (!e) return;
   if (b.dataset.mode) { if (b.dataset.mode === 'monthly' && e.mode === 'same') e.monthly = Array(state.months).fill(num(e.hours)); e.mode = b.dataset.mode; }
   else if (b.id === 'pm-add') e.pm.push({ id: uid++, budget: 5000, months: Math.min(6, state.months), pct: 10, start: 0 });
   else if (b.dataset.pmdel) e.pm = e.pm.filter(p => p.id !== +b.dataset.pmdel);
@@ -392,13 +476,14 @@ $('editor').addEventListener('click', ev => {
   drawEditor(); update();
 });
 $('g-budget').addEventListener('input', ev => { state.budget = num(ev.target.value); update(); });
-$('g-start').addEventListener('input', ev => { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { state.start = ev.target.value; drawEditor(); update(); } });
+$('g-start').addEventListener('input', ev => { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { state.start = ev.target.value; drawRail(); update(); } });
 $('g-months').addEventListener('input', ev => { state.months = Math.max(1, Math.min(36, Math.round(num(ev.target.value)) || 1)); fit();
-  state.employees.forEach(e => e.pm.forEach(p => p.start = Math.min(p.start, state.months - 1))); drawEditor(); update(); });
+  state.employees.forEach(e => e.pm.forEach(p => p.start = Math.min(p.start, state.months - 1)));
+  [...state.incomes, ...state.costs].forEach(it => it.start = Math.min(it.start, state.months - 1)); drawRail(); update(); });
 new ResizeObserver(() => draw()).observe($('chart'));
 function renderAll() {
   $('g-budget').value = state.budget; $('g-start').value = state.start; $('g-months').value = state.months;
-  fit(); drawChips(); drawEditor(); draw();
+  fit(); drawRail(); draw();
 }
 
 /* ---------- shared state on GitHub ---------- */
@@ -435,9 +520,9 @@ async function pull() {
       if (!s || !Array.isArray(s.employees)) throw new Error('データの形式が違います');
       sha = j.sha;
       state = { budget: num(s.budget), start: s.start || '2026-12', months: Math.max(1, Math.min(36, Math.round(num(s.months)) || 12)),
-        employees: s.employees.map(e => ({ monthly: [], pm: [], mode: 'same', ...e })), sel: null };
+        employees: s.employees.map(e => ({ monthly: [], pm: [], mode: 'same', ...e })), incomes: s.incomes, costs: s.costs, sel: null };
       state.sel = (state.employees.find(e => e.id === +sessionSel) || state.employees[0] || {}).id ?? null;
-      state.employees.forEach(e => { uid = Math.max(uid, e.id + 1); e.pm.forEach(p => uid = Math.max(uid, p.id + 1)); });
+      norm();
       renderAll(); save(); dirty = false;
       status('ok', '共有データを読み込みました' + (s.savedAt ? `（最終保存 ${when(s.savedAt)}${s.savedBy ? ' ' + s.savedBy : ''}）` : ''));
     } else if (r.status === 404) {
@@ -451,7 +536,7 @@ async function push() {
   if (!cfg.repo || !token) { openCfg(true); status('warn', '保存にはリポジトリとトークンの設定が必要です'); return; }
   busy = true; status('busy', '保存中…');
   try {
-    const data = { budget: state.budget, start: state.start, months: state.months, employees: state.employees, savedAt: new Date().toISOString() };
+    const data = { budget: state.budget, start: state.start, months: state.months, employees: state.employees, incomes: state.incomes, costs: state.costs, savedAt: new Date().toISOString() };
     const body = { message: 'シミュレーションの状態を更新', content: enc(JSON.stringify(data, null, 2) + '\n'), branch: cfg.branch };
     if (sha) body.sha = sha;
     const r = await gh('PUT', body); busy = false;
