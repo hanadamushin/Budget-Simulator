@@ -403,7 +403,7 @@ function renderAll() {
 
 /* ---------- shared state on GitHub ---------- */
 // 保存先。repo が空なら <owner>.github.io/<repo>/ のURLから自動判定する。
-const CONFIG = { repo: 'hanadamushin/Budget-Simulator', branch: 'main', path: 'data/state.json' };
+const CONFIG = { repo: 'hanadamushin/Budget-Simulator_data', branch: 'main', path: 'state.json' };
 let cfg = { ...CONFIG }, token = '', sha = null, dirty = false, busy = false;
 (() => {
   const m = /^([^.]+)\.github\.io$/.exec(location.hostname);
@@ -471,7 +471,7 @@ $('s-cfg').addEventListener('click', () => openCfg($('cfg').hidden));
 $('s-save').addEventListener('click', push);
 $('s-reload').addEventListener('click', () => { if (!dirty || confirm('未保存の変更は破棄されます。再読込しますか？')) { sessionSel = state.sel; pull(); } });
 $('c-apply').addEventListener('click', () => {
-  cfg = { repo: $('c-repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), branch: $('c-branch').value.trim() || 'main', path: $('c-path').value.trim().replace(/^\//, '') || 'data/state.json' };
+  cfg = { repo: $('c-repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), branch: $('c-branch').value.trim() || 'main', path: $('c-path').value.trim().replace(/^\//, '') || 'state.json' };
   token = $('c-token').value.trim();
   try { localStorage.setItem(KEY + '-cfg', JSON.stringify(cfg)); localStorage.setItem(KEY + '-token', token); } catch (e) {}
   openCfg(false); pull();
